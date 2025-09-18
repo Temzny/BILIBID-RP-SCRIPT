@@ -1,0 +1,149 @@
+-- TEMZ SCRIPT — Rayfield wrapper for Bilibid RP
+-- Key: TEMZ-ONLY
+
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+
+-- Window + KeySystem
+local Window = Rayfield:CreateWindow({
+    Name = "TEMZ SCRIPT",
+    LoadingTitle = "TEMZ SCRIPT",
+    LoadingSubtitle = "by Temzy",
+    ConfigurationSaving = {
+        Enabled = true,
+        FolderName = "TEMZ_Config",
+        FileName = "TEMZ_Main"
+    },
+    KeySystem = true,
+    KeySettings = {
+        Title = "TEMZ SCRIPT Key System",
+        Subtitle = "ENTER THE KEY!",
+        Note = "Key: TEMZ-ONLY",
+        FileName = "TEMZ_KeySave",
+        SaveKey = true,
+        GrabKeyFromSite = false,
+        Key = {"TEMZ-ONLY"}
+    }
+})
+
+-- Tabs
+local MainTab = Window:CreateTab("Main", 4483362458)
+local BilibidTab = Window:CreateTab("Bilibid RP", 4483362458)
+
+-- Configuration: URLs / Place ID
+local SLAP_GIVER_URL = "https://gist.githubusercontent.com/himselfco/d8dfbaf738237d62db8643affa23f4a9/raw/64851dcf9d49b27a60ee3cfa1f536c7312f8e6dc/slapgiverrrupload.lua"
+local AUTOLOAD_URL = "https://pastefy.app/SYcv3KG0" -- change if you have a different loader to queue_on_teleport
+local PLACE_ID = 1234567890 -- <<=== REPLACE with the real Bilibid RP placeId
+
+-- Helper: queue_on_teleport builder
+local function buildLoaderString(url)
+    return ('loadstring(game:HttpGet(%q, true))()'):format(url)
+end
+
+-- Helper: attempt to queue loader for teleport; returns true if queued
+local function tryQueueOnTeleport(loader)
+    local queued = false
+    -- direct queue_on_teleport
+    if queue_on_teleport and type(queue_on_teleport) == "function" then
+        pcall(function() queue_on_teleport(loader); queued = true end)
+        if queued then return true end
+    end
+    -- check getgenv/_G exported functions
+    local qfunc = (getgenv and getgenv().queue_on_teleport) or (_G and _G.queue_on_teleport)
+    if qfunc and type(qfunc) == "function" then
+        pcall(function() qfunc(loader); queued = true end)
+    end
+    return queued
+end
+
+-- MAIN TAB: simple test / info
+MainTab:CreateLabel("⚠️ Use only in games you own or have permission to use scripts.")
+MainTab:CreateButton({
+    Name = "TEMZ: Open Bilibid RP Tab",
+    Callback = function()
+        Rayfield:Notify({Title="TEMZ SCRIPT", Content="Goto Bilibid RP tab to continue.", Duration=3})
+    end
+})
+
+-- BILIBID RP TAB: READ ME (shows instructions window)
+BilibidTab:CreateButton({
+    Name = "READ ME",
+    Callback = function()
+        local readWin = Rayfield:CreateWindow({
+            Name = "📖 READ ME - BILIBID RP",
+            LoadingTitle = "TEMZ READ ME",
+            LoadingSubtitle = "Instructions",
+            ConfigurationSaving = { Enabled = false }
+        })
+        local tab = readWin:CreateTab("Instructions", 4483362458)
+        tab:CreateParagraph({
+            Title = "📢 IMPORTANT",
+            Content = "FIRST: PUNTA KA SA LARO NG BILIBID\n\nDUN MUNA EXECUTE ANG SCRIPT.\n\nGAGANA LANG ANG SCRIPT KAPAG ANG OWNER NG SKIN AY NAGLARO.\n\nMAKUKUHA MO ANG KANYANG SKIN.\n\nCLICK MO NA LANG SA IBABA 'JOIN GAME'."
+        })
+    end
+})
+
+-- BILIBID RP TAB: JOIN GAME (teleport + queue_on_teleport)
+BilibidTab:CreateButton({
+    Name = "🎮 JOIN GAME (Bilibid RP)",
+    Callback = function()
+        local Players = game:GetService("Players")
+        local TeleportService = game:GetService("TeleportService")
+        local localPlayer = Players.LocalPlayer
+        local loader = buildLoaderString(AUTOLOAD_URL)
+
+        -- try to set a bypass flag so the queued loader can skip key if coded that way
+        pcall(function()
+            if getgenv then getgenv().TEMZ_SKIP_KEY = true else _G.TEMZ_SKIP_KEY = true end
+        end)
+
+        local queued = tryQueueOnTeleport(loader)
+        if queued then
+            Rayfield:Notify({Title="TEMZ SCRIPT", Content="Script queued for execution after teleport. Teleporting...", Duration=4})
+            pcall(function() TeleportService:Teleport(PLACE_ID, localPlayer) end)
+            return
+        end
+
+        -- fallback: copy loader to clipboard and teleport
+        local ok, _ = pcall(function()
+            if setclipboard then setclipboard(loader) elseif toclipboard then toclipboard(loader) end
+        end)
+
+        if ok then
+            Rayfield:Notify({Title="TEMZ SCRIPT", Content="queue_on_teleport unavailable. Loader copied to clipboard. Teleporting... Paste & run after joining.", Duration=6})
+            pcall(function() TeleportService:Teleport(PLACE_ID, localPlayer) end)
+            return
+        end
+
+        -- last fallback: show loader string to user, then teleport
+        Rayfield:Notify({Title="TEMZ SCRIPT", Content="Cannot queue or copy. Manually copy this loader then teleport: "..loader, Duration=8})
+        pcall(function() TeleportService:Teleport(PLACE_ID, localPlayer) end)
+    end
+})
+
+-- BILIBID RP TAB: MAIN SCRIPT BILIBID RP (executes the slapgiver URL)
+BilibidTab:CreateButton({
+    Name = "MAIN SCRIPT BILIBID RP",
+    Callback = function()
+        Rayfield:Notify({Title="TEMZ SCRIPT", Content="Downloading and running MAIN SCRIPT...", Duration=3})
+        local ok, err = pcall(function()
+            local raw = game:HttpGet(SLAP_GIVER_URL, true)
+            local fn = loadstring(raw)
+            if not fn then error("loadstring returned nil") end
+            fn()
+        end)
+        if ok then
+            Rayfield:Notify({Title="TEMZ SCRIPT", Content="MAIN SCRIPT executed successfully.", Duration=4})
+        else
+            Rayfield:Notify({Title="TEMZ SCRIPT", Content="Error executing MAIN SCRIPT: "..tostring(err), Duration=6})
+            warn("[TEMZ SCRIPT] MAIN SCRIPT error:", err)
+        end
+    end
+})
+
+-- Optional: show URLs for convenience
+BilibidTab:CreateLabel("MAIN SCRIPT URL:")
+BilibidTab:CreateLabel(SLAP_GIVER_URL)
+BilibidTab:CreateLabel("Auto-load URL (queued on teleport):")
+BilibidTab:CreateLabel(AUTOLOAD_URL)
+
+-- End of TEMZ SCRIPT
